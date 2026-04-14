@@ -72,6 +72,18 @@ button:hover {
   min-width: 0;
 }
 
+.app-mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-mark img {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
 .eyebrow {
   margin: 0;
   font-size: 0.72rem;

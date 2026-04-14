@@ -3,6 +3,12 @@
   "name": "GitHub Pull Requests Grouping",
   "version": "1.0.0",
   "description": "Automatically organize GitHub pull request tabs into configurable tab groups.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["storage", "tabs", "tabGroups", "scripting"],
   "host_permissions": ["https://github.com/*"],
   "background": {
@@ -17,6 +23,10 @@
     }
   ],
   "action": {
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    },
     "default_title": "Open settings"
   },
   "options_page": "options.html"
