@@ -1,4 +1,9 @@
-import { parseStatusLabel, type PullRequestFacts, type PullRequestStatus } from './shared.js';
+type PullRequestStatus = 'open' | 'merged' | 'closed';
+type PullRequestFacts = {
+  status: PullRequestStatus | null;
+  isOpenedByMe: boolean | null;
+  isReviewRequested: boolean | null;
+};
 
 type WindowWithFlag = Window & {
   __githubPullRequestGroupingInitialized?: boolean;
@@ -71,6 +76,28 @@ function collectFacts(): PullRequestFacts {
     isOpenedByMe: currentUser && authorLogin ? currentUser.toLowerCase() === authorLogin.toLowerCase() : null,
     isReviewRequested: detectReviewRequested(currentUser),
   };
+}
+
+function parseStatusLabel(value: string | null | undefined): PullRequestStatus | null {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value.trim().toLowerCase();
+
+  if (normalized.includes('merged')) {
+    return 'merged';
+  }
+
+  if (normalized.includes('closed')) {
+    return 'closed';
+  }
+
+  if (normalized.includes('open')) {
+    return 'open';
+  }
+
+  return null;
 }
 
 function detectStatusFromPage(): PullRequestStatus | null {
