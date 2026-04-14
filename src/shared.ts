@@ -66,16 +66,29 @@ export const COLOR_LABELS: Record<TabGroupColor, string> = {
   orange: 'オレンジ',
 };
 
-export const COLOR_SWATCH_HEX: Record<TabGroupColor, string> = {
-  grey: '#6b7280',
-  blue: '#2563eb',
-  red: '#dc2626',
-  yellow: '#d97706',
-  green: '#16a34a',
-  pink: '#db2777',
-  purple: '#7c3aed',
-  cyan: '#0891b2',
-  orange: '#ea580c',
+// Matches Chromium tab group colors from chrome/browser/resources/tab_search/tab_group_shared_vars.css.
+export const COLOR_SWATCH_HEX_LIGHT: Record<TabGroupColor, string> = {
+  grey: '#5f6368',
+  blue: '#1a73e8',
+  red: '#d93025',
+  yellow: '#e37400',
+  green: '#1e8e3e',
+  pink: '#d01884',
+  purple: '#9334e6',
+  cyan: '#007b83',
+  orange: '#fa903e',
+};
+
+export const COLOR_SWATCH_HEX_DARK: Record<TabGroupColor, string> = {
+  grey: '#bdc1c6',
+  blue: '#7baaf7',
+  red: '#e67c73',
+  yellow: '#f7cb4d',
+  green: '#57bb8a',
+  pink: '#ff8bcb',
+  purple: '#d7aefb',
+  cyan: '#78d9ec',
+  orange: '#fcad70',
 };
 
 export const STATUS_LABELS: Record<PullRequestStatus, string> = {

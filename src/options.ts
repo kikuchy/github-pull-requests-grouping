@@ -2,7 +2,8 @@ import {
   BOOLEAN_CONDITIONS,
   BOOLEAN_CONDITION_LABELS,
   COLOR_LABELS,
-  COLOR_SWATCH_HEX,
+  COLOR_SWATCH_HEX_DARK,
+  COLOR_SWATCH_HEX_LIGHT,
   GROUP_COLORS,
   PULL_REQUEST_STATUSES,
   STATUS_LABELS,
@@ -106,7 +107,7 @@ groupsList.addEventListener('change', (event) => {
 
 groupsList.addEventListener('click', (event) => {
   const target = event.target;
-  if (!(target instanceof HTMLElement)) {
+  if (!(target instanceof Element)) {
     return;
   }
 
@@ -234,68 +235,66 @@ function createGroupCard(group: PullRequestGroup, index: number): HTMLLIElement 
     <div class="card-header">
       <div class="card-header-main">
         <div class="drag-handle" draggable="true" data-drag-handle="true" title="ドラッグして並び替え" aria-label="ドラッグして並び替え"></div>
-        <div class="priority">
-          <span class="priority-index">${index + 1}</span>
-          <div>
-            <p class="priority-label">Priority</p>
-            <p class="priority-help">上から順に最初に一致したグループへ入ります</p>
-          </div>
+        <span class="priority-index">${index + 1}</span>
+        <div class="title-block">
+          <input class="group-name-input" data-field="name" type="text" value="${escapeHtml(group.name)}" placeholder="Group Name" aria-label="Group Name">
         </div>
       </div>
-      <button type="button" class="delete-button" data-action="delete-group">Delete</button>
-    </div>
-    <div class="card-grid">
-      <label class="field">
-        <span class="field-label">Group Name</span>
-        <input data-field="name" type="text" value="${escapeHtml(group.name)}" placeholder="Github Pull Requests">
-      </label>
-      <label class="field field-color">
-        <span class="field-label">Color</span>
+      <div class="card-actions">
         <div class="color-picker" role="radiogroup" aria-label="Color">
           ${GROUP_COLORS.map((color) => renderColorOption(group.id, group.color, color)).join('')}
         </div>
-      </label>
-      <label class="field">
-        <span class="field-label">Org</span>
-        <input data-field="org" type="text" value="${escapeHtml(group.condition.org)}" placeholder="*">
-      </label>
-      <label class="field">
-        <span class="field-label">Repository</span>
-        <input data-field="repo" type="text" value="${escapeHtml(group.condition.repo)}" placeholder="*">
-      </label>
-      <label class="field">
-        <span class="field-label">Opened By Me</span>
-        <select data-field="openedByMe">
-          ${renderBooleanConditionOptions(group.condition.openedByMe, 'openedByMe')}
-        </select>
-      </label>
-      <label class="field">
-        <span class="field-label">Review Requested</span>
-        <select data-field="reviewRequested">
-          ${renderBooleanConditionOptions(group.condition.reviewRequested, 'reviewRequested')}
-        </select>
-      </label>
-    </div>
-    <fieldset class="status-fieldset">
-      <legend>Status</legend>
-      <div class="status-options">
-        ${PULL_REQUEST_STATUSES.map((status) => {
-          const checked = group.condition.statuses.includes(status) ? ' checked' : '';
-          return `
-            <label class="status-option">
-              <input data-field="status" type="checkbox" value="${status}"${checked}>
-              <span>${STATUS_LABELS[status]}</span>
-            </label>
-          `;
-        }).join('')}
+        <button type="button" class="delete-button icon-button" data-action="delete-group" aria-label="Delete rule" title="Delete rule">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M7.5 3.5h5l.5 1.5h3v1.5H4V5h3zm-.5 5h1.5v6H7zm4.5 0H13v6h-1.5zm-7 10V7.5h11V18.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"></path>
+          </svg>
+        </button>
       </div>
-    </fieldset>
+    </div>
+    <div class="card-body">
+      <div class="card-grid">
+        <label class="field">
+          <span class="field-label">Org</span>
+          <input data-field="org" type="text" value="${escapeHtml(group.condition.org)}" placeholder="*">
+        </label>
+        <label class="field">
+          <span class="field-label">Repository</span>
+          <input data-field="repo" type="text" value="${escapeHtml(group.condition.repo)}" placeholder="*">
+        </label>
+        <label class="field">
+          <span class="field-label">Opened By Me</span>
+          <select data-field="openedByMe">
+            ${renderBooleanConditionOptions(group.condition.openedByMe, 'openedByMe')}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Review Requested</span>
+          <select data-field="reviewRequested">
+            ${renderBooleanConditionOptions(group.condition.reviewRequested, 'reviewRequested')}
+          </select>
+        </label>
+      </div>
+      <fieldset class="status-fieldset">
+        <legend>Status</legend>
+        <div class="status-options">
+          ${PULL_REQUEST_STATUSES.map((status) => {
+            const checked = group.condition.statuses.includes(status) ? ' checked' : '';
+            return `
+              <label class="status-option">
+                <input data-field="status" type="checkbox" value="${status}"${checked}>
+                <span>${STATUS_LABELS[status]}</span>
+              </label>
+            `;
+          }).join('')}
+        </div>
+      </fieldset>
+    </div>
   `;
 
   return item;
 }
 
-function findGroupFromNode(node: HTMLElement): PullRequestGroup | null {
+function findGroupFromNode(node: Element): PullRequestGroup | null {
   const item = node.closest<HTMLElement>('[data-group-id]');
   const groupId = item?.dataset.groupId;
   if (!groupId) {
@@ -408,7 +407,7 @@ function renderColorOption(groupId: string, selected: TabGroupColor, color: TabG
   return `
     <label class="color-option" title="${COLOR_LABELS[color]}">
       <input data-field="color" type="radio" name="color-${groupId}" value="${color}"${checked} aria-label="${COLOR_LABELS[color]}">
-      <span class="color-swatch" style="--swatch-color: ${COLOR_SWATCH_HEX[color]}"></span>
+      <span class="color-swatch" style="--swatch-color-light: ${COLOR_SWATCH_HEX_LIGHT[color]}; --swatch-color-dark: ${COLOR_SWATCH_HEX_DARK[color]};"></span>
     </label>
   `;
 }

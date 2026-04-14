@@ -8,26 +8,22 @@
   </head>
   <body>
     <div class="page-shell">
-      <header class="hero">
-        <p class="eyebrow">Chrome Extension Settings</p>
-        <h1>GitHub Pull Request Groups</h1>
-        <p class="hero-copy">
-          GitHub の PR タブを条件付きで自動グループ化します。複数グループがある場合は、上から順に評価され、
-          最初に一致したグループが適用されます。
-        </p>
-        <div class="hero-actions">
-          <button id="restore-defaults" class="ghost-button" type="button">Restore Defaults</button>
+      <header class="page-header">
+        <div class="page-header-copy">
+          <p class="eyebrow">Extension Settings</p>
+          <h1>GitHub Pull Request Groups</h1>
+          <p class="page-description">GitHub の PR タブは上から順に評価され、最初に一致したルールのタブグループへ移動します。</p>
         </div>
-        <p id="status-message" class="status-message" aria-live="polite"></p>
+        <div class="page-header-actions">
+          <button id="restore-defaults" class="ghost-button" type="button">Restore Defaults</button>
+          <p id="status-message" class="status-message" aria-live="polite"></p>
+        </div>
       </header>
 
       <main class="content">
         <section class="panel">
           <div class="panel-header">
-            <div>
-              <p class="panel-eyebrow">Priority Order</p>
-              <h2>Rules</h2>
-            </div>
+            <h2>Rules</h2>
           </div>
           <ul id="groups-list" class="groups-list"></ul>
           <div class="panel-footer">

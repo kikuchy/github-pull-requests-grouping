@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Chrome extension that automatically groups GitHub pull request tabs.",
   "private": true,
-  "license": "ISC",
+  "license": "MIT",
   "scripts": {
     "build": "node ./scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
