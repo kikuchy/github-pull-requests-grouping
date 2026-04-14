@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "GitHub Pull Requests Grouping",
+  "version": "1.0.0",
+  "description": "Automatically organize GitHub pull request tabs into configurable tab groups.",
+  "permissions": ["storage", "tabs", "tabGroups", "scripting"],
+  "host_permissions": ["https://github.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*/*/pull/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Open settings"
+  },
+  "options_page": "options.html"
+}

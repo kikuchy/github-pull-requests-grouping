@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GitHub Pull Request Groups</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <p class="eyebrow">Chrome Extension Settings</p>
+        <h1>GitHub Pull Request Groups</h1>
+        <p class="hero-copy">
+          GitHub の PR タブを条件付きで自動グループ化します。複数グループがある場合は、上から順に評価され、
+          最初に一致したグループが適用されます。
+        </p>
+        <div class="hero-actions">
+          <button id="add-group" class="secondary-button" type="button">Add Group</button>
+          <button id="restore-defaults" class="ghost-button" type="button">Restore Defaults</button>
+          <button id="save-settings" class="primary-button" type="button">Save Changes</button>
+        </div>
+        <p id="status-message" class="status-message" aria-live="polite"></p>
+      </header>
+
+      <main class="content">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <p class="panel-eyebrow">Priority Order</p>
+              <h2>Rules</h2>
+            </div>
+            <p class="panel-copy">ドラッグ&ドロップで優先順を変更できます。</p>
+          </div>
+          <ul id="groups-list" class="groups-list"></ul>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

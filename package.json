@@ -1,0 +1,14 @@
+{
+  "name": "github-pull-requests-grouping",
+  "version": "1.0.0",
+  "description": "Chrome extension that automatically groups GitHub pull request tabs.",
+  "private": true,
+  "license": "ISC",
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.2"
+  }
+}

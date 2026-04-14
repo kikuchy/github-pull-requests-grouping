@@ -1,0 +1,371 @@
+import {
+  BOOLEAN_CONDITIONS,
+  BOOLEAN_CONDITION_LABELS,
+  COLOR_LABELS,
+  GROUP_COLORS,
+  PULL_REQUEST_STATUSES,
+  STATUS_LABELS,
+  STORAGE_KEY,
+  type BooleanCondition,
+  createBlankGroup,
+  createDefaultSettings,
+  normalizeStoredSettings,
+  sanitizeEditableSettings,
+  type ExtensionSettings,
+  type PullRequestGroup,
+  type PullRequestStatus,
+  type TabGroupColor,
+} from './shared.js';
+
+let state: ExtensionSettings = createDefaultSettings();
+let draggedGroupId: string | null = null;
+let dropTargetGroupId: string | null = null;
+let dropPlacement: 'before' | 'after' = 'after';
+
+const groupsList = queryOrThrow('#groups-list');
+const addGroupButton = queryOrThrow('#add-group');
+const restoreDefaultsButton = queryOrThrow('#restore-defaults');
+const saveButton = queryOrThrow('#save-settings');
+const statusMessage = queryOrThrow('#status-message');
+
+void initialize();
+
+addGroupButton.addEventListener('click', () => {
+  state.groups.push(createBlankGroup());
+  render();
+  setStatus('新しいグループを追加しました。保存すると反映されます。');
+});
+
+restoreDefaultsButton.addEventListener('click', () => {
+  state = createDefaultSettings();
+  render();
+  setStatus('デフォルト設定に戻しました。保存すると反映されます。');
+});
+
+saveButton.addEventListener('click', async () => {
+  state = sanitizeEditableSettings(state);
+  await chrome.storage.local.set({ [STORAGE_KEY]: state });
+  render();
+  setStatus('設定を保存しました。');
+});
+
+groupsList.addEventListener('input', (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) {
+    return;
+  }
+
+  const group = findGroupFromNode(target);
+  if (!group) {
+    return;
+  }
+
+  const field = target.dataset.field;
+  if (field === 'name') {
+    group.name = target.value;
+  } else if (field === 'color' && isTabGroupColor(target.value)) {
+    group.color = target.value;
+  } else if (field === 'org') {
+    group.condition.org = target.value;
+  } else if (field === 'repo') {
+    group.condition.repo = target.value;
+  } else if (field === 'openedByMe' && isBooleanCondition(target.value)) {
+    group.condition.openedByMe = target.value;
+  } else if (field === 'reviewRequested' && isBooleanCondition(target.value)) {
+    group.condition.reviewRequested = target.value;
+  } else if (field === 'status' && target instanceof HTMLInputElement) {
+    const nextStatuses = updateStatuses(group.condition.statuses, target.value as PullRequestStatus, target.checked);
+    group.condition.statuses = nextStatuses;
+    if (!target.checked && nextStatuses.length === PULL_REQUEST_STATUSES.length) {
+      render();
+    }
+  }
+});
+
+groupsList.addEventListener('click', (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+
+  const deleteButton = target.closest<HTMLButtonElement>('[data-action="delete-group"]');
+  if (!deleteButton) {
+    return;
+  }
+
+  const group = findGroupFromNode(deleteButton);
+  if (!group) {
+    return;
+  }
+
+  state.groups = state.groups.filter((entry) => entry.id !== group.id);
+  render();
+  setStatus('グループを削除しました。保存すると反映されます。');
+});
+
+groupsList.addEventListener('dragstart', (event) => {
+  const dragEvent = event as DragEvent;
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+
+  const item = target.closest<HTMLLIElement>('.group-card');
+  if (!item?.dataset.groupId) {
+    return;
+  }
+
+  draggedGroupId = item.dataset.groupId;
+  item.classList.add('is-dragging');
+
+  if (dragEvent.dataTransfer) {
+    dragEvent.dataTransfer.effectAllowed = 'move';
+    dragEvent.dataTransfer.setData('text/plain', draggedGroupId);
+  }
+});
+
+groupsList.addEventListener('dragover', (event) => {
+  const dragEvent = event as DragEvent;
+  event.preventDefault();
+
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+
+  const item = target.closest<HTMLLIElement>('.group-card');
+  if (!item?.dataset.groupId || item.dataset.groupId === draggedGroupId) {
+    return;
+  }
+
+  dropTargetGroupId = item.dataset.groupId;
+  const bounds = item.getBoundingClientRect();
+  dropPlacement = dragEvent.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+  renderDropState();
+});
+
+groupsList.addEventListener('drop', (event) => {
+  event.preventDefault();
+  if (!draggedGroupId || !dropTargetGroupId || draggedGroupId === dropTargetGroupId) {
+    clearDragState();
+    return;
+  }
+
+  reorderGroups(draggedGroupId, dropTargetGroupId, dropPlacement);
+  clearDragState();
+  render();
+  setStatus('グループの優先順を更新しました。保存すると反映されます。');
+});
+
+groupsList.addEventListener('dragend', () => {
+  clearDragState();
+});
+
+async function initialize(): Promise<void> {
+  const stored = await chrome.storage.local.get(STORAGE_KEY);
+  if (STORAGE_KEY in stored) {
+    const normalized = normalizeStoredSettings(stored[STORAGE_KEY]);
+    state = normalized.groups.length > 0 ? normalized : { groups: [] };
+  } else {
+    state = createDefaultSettings();
+  }
+
+  render();
+}
+
+function render(): void {
+  groupsList.innerHTML = '';
+
+  if (state.groups.length === 0) {
+    const emptyState = document.createElement('li');
+    emptyState.className = 'empty-state';
+    emptyState.textContent = 'グループがありません。「Add Group」から追加してください。';
+    groupsList.append(emptyState);
+    return;
+  }
+
+  for (const [index, group] of state.groups.entries()) {
+    groupsList.append(createGroupCard(group, index));
+  }
+
+  renderDropState();
+}
+
+function createGroupCard(group: PullRequestGroup, index: number): HTMLLIElement {
+  const item = document.createElement('li');
+  item.className = 'group-card';
+  item.draggable = true;
+  item.dataset.groupId = group.id;
+
+  item.innerHTML = `
+    <div class="card-header">
+      <div class="priority">
+        <span class="priority-index">${index + 1}</span>
+        <div>
+          <p class="priority-label">Priority</p>
+          <p class="priority-help">上から順に最初に一致したグループへ入ります</p>
+        </div>
+      </div>
+      <button type="button" class="delete-button" data-action="delete-group">Delete</button>
+    </div>
+    <div class="card-grid">
+      <label class="field">
+        <span class="field-label">Group Name</span>
+        <input data-field="name" type="text" value="${escapeHtml(group.name)}" placeholder="Github Pull Requests">
+      </label>
+      <label class="field">
+        <span class="field-label">Color</span>
+        <select data-field="color">
+          ${GROUP_COLORS.map(
+            (color) =>
+              `<option value="${color}"${group.color === color ? ' selected' : ''}>${COLOR_LABELS[color]}</option>`,
+          ).join('')}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">Org</span>
+        <input data-field="org" type="text" value="${escapeHtml(group.condition.org)}" placeholder="*">
+      </label>
+      <label class="field">
+        <span class="field-label">Repository</span>
+        <input data-field="repo" type="text" value="${escapeHtml(group.condition.repo)}" placeholder="*">
+      </label>
+      <label class="field">
+        <span class="field-label">Opened By Me</span>
+        <select data-field="openedByMe">
+          ${renderBooleanConditionOptions(group.condition.openedByMe, 'openedByMe')}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">Review Requested</span>
+        <select data-field="reviewRequested">
+          ${renderBooleanConditionOptions(group.condition.reviewRequested, 'reviewRequested')}
+        </select>
+      </label>
+    </div>
+    <fieldset class="status-fieldset">
+      <legend>Status</legend>
+      <div class="status-options">
+        ${PULL_REQUEST_STATUSES.map((status) => {
+          const checked = group.condition.statuses.includes(status) ? ' checked' : '';
+          return `
+            <label class="status-option">
+              <input data-field="status" type="checkbox" value="${status}"${checked}>
+              <span>${STATUS_LABELS[status]}</span>
+            </label>
+          `;
+        }).join('')}
+      </div>
+    </fieldset>
+    <p class="drag-hint">Drag to reorder</p>
+  `;
+
+  return item;
+}
+
+function findGroupFromNode(node: HTMLElement): PullRequestGroup | null {
+  const item = node.closest<HTMLElement>('[data-group-id]');
+  const groupId = item?.dataset.groupId;
+  if (!groupId) {
+    return null;
+  }
+
+  return state.groups.find((group) => group.id === groupId) ?? null;
+}
+
+function reorderGroups(groupId: string, targetGroupId: string, placement: 'before' | 'after'): void {
+  const currentIndex = state.groups.findIndex((group) => group.id === groupId);
+  const targetIndex = state.groups.findIndex((group) => group.id === targetGroupId);
+
+  if (currentIndex === -1 || targetIndex === -1) {
+    return;
+  }
+
+  const [movedGroup] = state.groups.splice(currentIndex, 1);
+  const insertionIndex = state.groups.findIndex((group) => group.id === targetGroupId);
+  const offset = placement === 'after' ? 1 : 0;
+  state.groups.splice(insertionIndex + offset, 0, movedGroup);
+}
+
+function renderDropState(): void {
+  const cards = Array.from(groupsList.querySelectorAll<HTMLLIElement>('.group-card'));
+  for (const card of cards) {
+    card.classList.remove('drop-before', 'drop-after', 'is-dragging');
+    if (card.dataset.groupId === draggedGroupId) {
+      card.classList.add('is-dragging');
+    }
+    if (card.dataset.groupId === dropTargetGroupId) {
+      card.classList.add(dropPlacement === 'before' ? 'drop-before' : 'drop-after');
+    }
+  }
+}
+
+function clearDragState(): void {
+  draggedGroupId = null;
+  dropTargetGroupId = null;
+  dropPlacement = 'after';
+  renderDropState();
+}
+
+function updateStatuses(
+  currentStatuses: PullRequestStatus[],
+  status: PullRequestStatus,
+  isChecked: boolean,
+): PullRequestStatus[] {
+  if (isChecked) {
+    return currentStatuses.includes(status) ? currentStatuses : [...currentStatuses, status];
+  }
+
+  const remaining = currentStatuses.filter((entry) => entry !== status);
+  return remaining.length > 0 ? remaining : [...PULL_REQUEST_STATUSES];
+}
+
+function setStatus(message: string): void {
+  statusMessage.textContent = message;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function isTabGroupColor(value: string): value is TabGroupColor {
+  return GROUP_COLORS.includes(value as TabGroupColor);
+}
+
+function isBooleanCondition(value: string): value is BooleanCondition {
+  return BOOLEAN_CONDITIONS.includes(value as BooleanCondition);
+}
+
+function renderBooleanConditionOptions(selected: BooleanCondition, field: 'openedByMe' | 'reviewRequested'): string {
+  const labels =
+    field === 'openedByMe'
+      ? {
+          any: '任意',
+          yes: '自分が Open した PR のみ',
+          no: '自分が Open していない PR のみ',
+        }
+      : {
+          any: '任意',
+          yes: '自分にレビュー依頼あり',
+          no: '自分にレビュー依頼なし',
+        };
+
+  return BOOLEAN_CONDITIONS.map(
+    (condition) =>
+      `<option value="${condition}"${selected === condition ? ' selected' : ''}>${labels[condition] ?? BOOLEAN_CONDITION_LABELS[condition]}</option>`,
+  ).join('');
+}
+
+function queryOrThrow<T extends Element>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) {
+    throw new Error(`Missing required element: ${selector}`);
+  }
+
+  return element;
+}
