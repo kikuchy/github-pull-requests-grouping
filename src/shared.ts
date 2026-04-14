@@ -66,6 +66,18 @@ export const COLOR_LABELS: Record<TabGroupColor, string> = {
   orange: 'オレンジ',
 };
 
+export const COLOR_SWATCH_HEX: Record<TabGroupColor, string> = {
+  grey: '#6b7280',
+  blue: '#2563eb',
+  red: '#dc2626',
+  yellow: '#d97706',
+  green: '#16a34a',
+  pink: '#db2777',
+  purple: '#7c3aed',
+  cyan: '#0891b2',
+  orange: '#ea580c',
+};
+
 export const STATUS_LABELS: Record<PullRequestStatus, string> = {
   open: 'Open',
   merged: 'Merged',

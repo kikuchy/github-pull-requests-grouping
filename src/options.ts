@@ -2,6 +2,7 @@ import {
   BOOLEAN_CONDITIONS,
   BOOLEAN_CONDITION_LABELS,
   COLOR_LABELS,
+  COLOR_SWATCH_HEX,
   GROUP_COLORS,
   PULL_REQUEST_STATUSES,
   STATUS_LABELS,
@@ -21,11 +22,11 @@ let state: ExtensionSettings = createDefaultSettings();
 let draggedGroupId: string | null = null;
 let dropTargetGroupId: string | null = null;
 let dropPlacement: 'before' | 'after' = 'after';
+let statusResetTimer: number | null = null;
 
 const groupsList = queryOrThrow('#groups-list');
 const addGroupButton = queryOrThrow('#add-group');
 const restoreDefaultsButton = queryOrThrow('#restore-defaults');
-const saveButton = queryOrThrow('#save-settings');
 const statusMessage = queryOrThrow('#status-message');
 
 void initialize();
@@ -33,23 +34,52 @@ void initialize();
 addGroupButton.addEventListener('click', () => {
   state.groups.push(createBlankGroup());
   render();
-  setStatus('新しいグループを追加しました。保存すると反映されます。');
+  void persistState('新しいグループを追加しました。', true);
 });
 
 restoreDefaultsButton.addEventListener('click', () => {
   state = createDefaultSettings();
   render();
-  setStatus('デフォルト設定に戻しました。保存すると反映されます。');
-});
-
-saveButton.addEventListener('click', async () => {
-  state = sanitizeEditableSettings(state);
-  await chrome.storage.local.set({ [STORAGE_KEY]: state });
-  render();
-  setStatus('設定を保存しました。');
+  void persistState('デフォルト設定に戻しました。', true);
 });
 
 groupsList.addEventListener('input', (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) {
+    return;
+  }
+
+  const group = findGroupFromNode(target);
+  if (!group) {
+    return;
+  }
+
+  const field = target.dataset.field;
+  let didUpdate = false;
+  if (field === 'name') {
+    group.name = target.value;
+    didUpdate = true;
+  } else if (field === 'org') {
+    group.condition.org = target.value;
+    didUpdate = true;
+  } else if (field === 'repo') {
+    group.condition.repo = target.value;
+    didUpdate = true;
+  } else if (field === 'status' && target instanceof HTMLInputElement) {
+    const nextStatuses = updateStatuses(group.condition.statuses, target.value as PullRequestStatus, target.checked);
+    group.condition.statuses = nextStatuses;
+    didUpdate = true;
+    if (!target.checked && nextStatuses.length === PULL_REQUEST_STATUSES.length) {
+      render();
+    }
+  }
+
+  if (didUpdate) {
+    void persistState('自動保存しました。', false);
+  }
+});
+
+groupsList.addEventListener('change', (event) => {
   const target = event.target;
   if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) {
     return;
@@ -61,25 +91,17 @@ groupsList.addEventListener('input', (event) => {
   }
 
   const field = target.dataset.field;
-  if (field === 'name') {
-    group.name = target.value;
-  } else if (field === 'color' && isTabGroupColor(target.value)) {
+  if (field === 'color' && target instanceof HTMLInputElement && isTabGroupColor(target.value)) {
     group.color = target.value;
-  } else if (field === 'org') {
-    group.condition.org = target.value;
-  } else if (field === 'repo') {
-    group.condition.repo = target.value;
   } else if (field === 'openedByMe' && isBooleanCondition(target.value)) {
     group.condition.openedByMe = target.value;
   } else if (field === 'reviewRequested' && isBooleanCondition(target.value)) {
     group.condition.reviewRequested = target.value;
-  } else if (field === 'status' && target instanceof HTMLInputElement) {
-    const nextStatuses = updateStatuses(group.condition.statuses, target.value as PullRequestStatus, target.checked);
-    group.condition.statuses = nextStatuses;
-    if (!target.checked && nextStatuses.length === PULL_REQUEST_STATUSES.length) {
-      render();
-    }
+  } else {
+    return;
   }
+
+  void persistState('自動保存しました。', false);
 });
 
 groupsList.addEventListener('click', (event) => {
@@ -100,7 +122,7 @@ groupsList.addEventListener('click', (event) => {
 
   state.groups = state.groups.filter((entry) => entry.id !== group.id);
   render();
-  setStatus('グループを削除しました。保存すると反映されます。');
+  void persistState('グループを削除しました。', true);
 });
 
 groupsList.addEventListener('dragstart', (event) => {
@@ -110,7 +132,12 @@ groupsList.addEventListener('dragstart', (event) => {
     return;
   }
 
-  const item = target.closest<HTMLLIElement>('.group-card');
+  const handle = target.closest<HTMLElement>('[data-drag-handle]');
+  if (!handle) {
+    return;
+  }
+
+  const item = handle.closest<HTMLLIElement>('.group-card');
   if (!item?.dataset.groupId) {
     return;
   }
@@ -121,6 +148,13 @@ groupsList.addEventListener('dragstart', (event) => {
   if (dragEvent.dataTransfer) {
     dragEvent.dataTransfer.effectAllowed = 'move';
     dragEvent.dataTransfer.setData('text/plain', draggedGroupId);
+    const itemBounds = item.getBoundingClientRect();
+    const handleBounds = handle.getBoundingClientRect();
+    dragEvent.dataTransfer.setDragImage(
+      item,
+      handleBounds.left - itemBounds.left + handleBounds.width / 2,
+      handleBounds.top - itemBounds.top + handleBounds.height / 2,
+    );
   }
 });
 
@@ -154,7 +188,7 @@ groupsList.addEventListener('drop', (event) => {
   reorderGroups(draggedGroupId, dropTargetGroupId, dropPlacement);
   clearDragState();
   render();
-  setStatus('グループの優先順を更新しました。保存すると反映されます。');
+  void persistState('グループの優先順を更新しました。', true);
 });
 
 groupsList.addEventListener('dragend', () => {
@@ -194,16 +228,18 @@ function render(): void {
 function createGroupCard(group: PullRequestGroup, index: number): HTMLLIElement {
   const item = document.createElement('li');
   item.className = 'group-card';
-  item.draggable = true;
   item.dataset.groupId = group.id;
 
   item.innerHTML = `
     <div class="card-header">
-      <div class="priority">
-        <span class="priority-index">${index + 1}</span>
-        <div>
-          <p class="priority-label">Priority</p>
-          <p class="priority-help">上から順に最初に一致したグループへ入ります</p>
+      <div class="card-header-main">
+        <div class="drag-handle" draggable="true" data-drag-handle="true" title="ドラッグして並び替え" aria-label="ドラッグして並び替え"></div>
+        <div class="priority">
+          <span class="priority-index">${index + 1}</span>
+          <div>
+            <p class="priority-label">Priority</p>
+            <p class="priority-help">上から順に最初に一致したグループへ入ります</p>
+          </div>
         </div>
       </div>
       <button type="button" class="delete-button" data-action="delete-group">Delete</button>
@@ -213,14 +249,11 @@ function createGroupCard(group: PullRequestGroup, index: number): HTMLLIElement 
         <span class="field-label">Group Name</span>
         <input data-field="name" type="text" value="${escapeHtml(group.name)}" placeholder="Github Pull Requests">
       </label>
-      <label class="field">
+      <label class="field field-color">
         <span class="field-label">Color</span>
-        <select data-field="color">
-          ${GROUP_COLORS.map(
-            (color) =>
-              `<option value="${color}"${group.color === color ? ' selected' : ''}>${COLOR_LABELS[color]}</option>`,
-          ).join('')}
-        </select>
+        <div class="color-picker" role="radiogroup" aria-label="Color">
+          ${GROUP_COLORS.map((color) => renderColorOption(group.id, group.color, color)).join('')}
+        </div>
       </label>
       <label class="field">
         <span class="field-label">Org</span>
@@ -257,7 +290,6 @@ function createGroupCard(group: PullRequestGroup, index: number): HTMLLIElement 
         }).join('')}
       </div>
     </fieldset>
-    <p class="drag-hint">Drag to reorder</p>
   `;
 
   return item;
@@ -322,6 +354,15 @@ function updateStatuses(
 
 function setStatus(message: string): void {
   statusMessage.textContent = message;
+
+  if (statusResetTimer !== null) {
+    window.clearTimeout(statusResetTimer);
+  }
+
+  statusResetTimer = window.setTimeout(() => {
+    statusMessage.textContent = '';
+    statusResetTimer = null;
+  }, 1800);
 }
 
 function escapeHtml(value: string): string {
@@ -359,6 +400,26 @@ function renderBooleanConditionOptions(selected: BooleanCondition, field: 'opene
     (condition) =>
       `<option value="${condition}"${selected === condition ? ' selected' : ''}>${labels[condition] ?? BOOLEAN_CONDITION_LABELS[condition]}</option>`,
   ).join('');
+}
+
+function renderColorOption(groupId: string, selected: TabGroupColor, color: TabGroupColor): string {
+  const checked = selected === color ? ' checked' : '';
+
+  return `
+    <label class="color-option" title="${COLOR_LABELS[color]}">
+      <input data-field="color" type="radio" name="color-${groupId}" value="${color}"${checked} aria-label="${COLOR_LABELS[color]}">
+      <span class="color-swatch" style="--swatch-color: ${COLOR_SWATCH_HEX[color]}"></span>
+    </label>
+  `;
+}
+
+async function persistState(message: string, replaceState: boolean): Promise<void> {
+  const sanitized = sanitizeEditableSettings(state);
+  await chrome.storage.local.set({ [STORAGE_KEY]: sanitized });
+  if (replaceState) {
+    state = sanitized;
+  }
+  setStatus(message);
 }
 
 function queryOrThrow<T extends Element>(selector: string): T {

@@ -16,9 +16,7 @@
           最初に一致したグループが適用されます。
         </p>
         <div class="hero-actions">
-          <button id="add-group" class="secondary-button" type="button">Add Group</button>
           <button id="restore-defaults" class="ghost-button" type="button">Restore Defaults</button>
-          <button id="save-settings" class="primary-button" type="button">Save Changes</button>
         </div>
         <p id="status-message" class="status-message" aria-live="polite"></p>
       </header>
@@ -30,9 +28,11 @@
               <p class="panel-eyebrow">Priority Order</p>
               <h2>Rules</h2>
             </div>
-            <p class="panel-copy">ドラッグ&ドロップで優先順を変更できます。</p>
           </div>
           <ul id="groups-list" class="groups-list"></ul>
+          <div class="panel-footer">
+            <button id="add-group" class="secondary-button add-group-button" type="button">Add Group</button>
+          </div>
         </section>
       </main>
     </div>
