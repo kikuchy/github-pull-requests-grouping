@@ -35,13 +35,13 @@ void initialize();
 addGroupButton.addEventListener('click', () => {
   state.groups.push(createBlankGroup());
   render();
-  void persistState('新しいグループを追加しました。', true);
+  void persistState('Added a new rule.', true);
 });
 
 restoreDefaultsButton.addEventListener('click', () => {
   state = createDefaultSettings();
   render();
-  void persistState('デフォルト設定に戻しました。', true);
+  void persistState('Restored default settings.', true);
 });
 
 groupsList.addEventListener('input', (event) => {
@@ -76,7 +76,7 @@ groupsList.addEventListener('input', (event) => {
   }
 
   if (didUpdate) {
-    void persistState('自動保存しました。', false);
+    void persistState('Saved.', false);
   }
 });
 
@@ -102,7 +102,7 @@ groupsList.addEventListener('change', (event) => {
     return;
   }
 
-  void persistState('自動保存しました。', false);
+  void persistState('Saved.', false);
 });
 
 groupsList.addEventListener('click', (event) => {
@@ -123,7 +123,7 @@ groupsList.addEventListener('click', (event) => {
 
   state.groups = state.groups.filter((entry) => entry.id !== group.id);
   render();
-  void persistState('グループを削除しました。', true);
+  void persistState('Deleted the rule.', true);
 });
 
 groupsList.addEventListener('dragstart', (event) => {
@@ -189,7 +189,7 @@ groupsList.addEventListener('drop', (event) => {
   reorderGroups(draggedGroupId, dropTargetGroupId, dropPlacement);
   clearDragState();
   render();
-  void persistState('グループの優先順を更新しました。', true);
+  void persistState('Updated rule priority.', true);
 });
 
 groupsList.addEventListener('dragend', () => {
@@ -214,7 +214,7 @@ function render(): void {
   if (state.groups.length === 0) {
     const emptyState = document.createElement('li');
     emptyState.className = 'empty-state';
-    emptyState.textContent = 'グループがありません。「Add Group」から追加してください。';
+    emptyState.textContent = 'No rules yet. Use Add Group to create one.';
     groupsList.append(emptyState);
     return;
   }
@@ -234,7 +234,7 @@ function createGroupCard(group: PullRequestGroup, index: number): HTMLLIElement 
   item.innerHTML = `
     <div class="card-header">
       <div class="card-header-main">
-        <div class="drag-handle" draggable="true" data-drag-handle="true" title="ドラッグして並び替え" aria-label="ドラッグして並び替え"></div>
+        <div class="drag-handle" draggable="true" data-drag-handle="true" title="Drag to reorder" aria-label="Drag to reorder"></div>
         <span class="priority-index">${index + 1}</span>
         <div class="title-block">
           <input class="group-name-input" data-field="name" type="text" value="${escapeHtml(group.name)}" placeholder="Group Name" aria-label="Group Name">
@@ -385,14 +385,14 @@ function renderBooleanConditionOptions(selected: BooleanCondition, field: 'opene
   const labels =
     field === 'openedByMe'
       ? {
-          any: '任意',
-          yes: '自分が Open した PR のみ',
-          no: '自分が Open していない PR のみ',
+          any: 'Any',
+          yes: 'Opened by me only',
+          no: 'Not opened by me',
         }
       : {
-          any: '任意',
-          yes: '自分にレビュー依頼あり',
-          no: '自分にレビュー依頼なし',
+          any: 'Any',
+          yes: 'Requested from me',
+          no: 'Not requested from me',
         };
 
   return BOOLEAN_CONDITIONS.map(

@@ -55,15 +55,15 @@ export type PullRequestFacts = {
 };
 
 export const COLOR_LABELS: Record<TabGroupColor, string> = {
-  grey: 'グレー',
-  blue: 'ブルー',
-  red: 'レッド',
-  yellow: 'イエロー',
-  green: 'グリーン',
-  pink: 'ピンク',
-  purple: 'パープル',
-  cyan: 'シアン',
-  orange: 'オレンジ',
+  grey: 'Grey',
+  blue: 'Blue',
+  red: 'Red',
+  yellow: 'Yellow',
+  green: 'Green',
+  pink: 'Pink',
+  purple: 'Purple',
+  cyan: 'Cyan',
+  orange: 'Orange',
 };
 
 // Matches Chromium tab group colors from chrome/browser/resources/tab_search/tab_group_shared_vars.css.
@@ -98,9 +98,9 @@ export const STATUS_LABELS: Record<PullRequestStatus, string> = {
 };
 
 export const BOOLEAN_CONDITION_LABELS: Record<BooleanCondition, string> = {
-  any: '任意',
-  yes: 'はい',
-  no: 'いいえ',
+  any: 'Any',
+  yes: 'Yes',
+  no: 'No',
 };
 
 export function createDefaultSettings(): ExtensionSettings {
